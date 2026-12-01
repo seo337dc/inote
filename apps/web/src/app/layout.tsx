@@ -1,3 +1,4 @@
+// TEMP: git push 확인용 주석 (2026-12-01). 확인 후 삭제.
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
