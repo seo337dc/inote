@@ -9,9 +9,9 @@ export default function DailyTab() {
   const today = todayKst();
   const { data: card, isPending, isError } = useDayCard(today);
 
-  if (isPending) return <p className="py-10 text-center text-sm text-zinc-400">불러오는 중…</p>;
+  if (isPending) return <p className="py-10 text-center text-sm text-muted-foreground">불러오는 중…</p>;
   if (isError || !card) {
-    return <p className="py-10 text-center text-sm text-zinc-500">오늘의 할일을 불러오지 못했어요.</p>;
+    return <p className="py-10 text-center text-sm text-muted-foreground">오늘의 할일을 불러오지 못했어요.</p>;
   }
 
   return <DayCard card={card} isToday />;

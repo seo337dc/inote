@@ -11,10 +11,12 @@ import { useLeaveGuard } from "@/shared/lib/useLeaveGuard";
 import { LeaveConfirmDialog } from "@/shared/ui/leave-confirm-dialog";
 import type { Post } from "@/entities/post";
 import { PostAiSummary, useMyDrafts } from "@/entities/post";
+import { MemoPad } from "@/entities/memo";
 import PostAccessDenied from "./PostAccessDenied";
 import DraftListModal from "./DraftListModal";
 import PublishScreen from "./PublishScreen";
 import WriteSidePanel from "./WriteSidePanel";
+import WriteSettingsSheet from "./WriteSettingsSheet";
 
 const FORM_ID = "write-post-form";
 const EMPTY_CONTENT = ["", "<p></p>"];
@@ -25,7 +27,8 @@ type Props = {
 
 type PostBody = {
   title: string;
-  category: string;
+  // 카테고리 id — 아직 고르지 않은 글(옛 글 등)은 키를 빼서 보내지 않는다(서버가 기존 값을 그대로 둔다)
+  categoryId?: string;
   content: string;
   isPrivate: boolean;
   pinned: boolean;
@@ -94,7 +97,7 @@ export default function WritePostForm({ id }: Props) {
   const flatCategories = flattenCategoryTree(categoryTree);
 
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("");
+  const [categoryId, setCategoryId] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [thumbnailUrl, setThumbnailUrl] = useState("");
@@ -116,7 +119,8 @@ export default function WritePostForm({ id }: Props) {
     loadedPostId.current = post.id;
     skipNextAutosave.current = true;
     setTitle(post.title);
-    setCategory(post.category || flatCategories[0]?.name || "");
+    // 새 글(카테고리가 비어 있음)은 첫 카테고리를 기본으로. 이름은 있는데 id가 아직 없는 옛 글은 비워 두고 직접 고르게 한다
+    setCategoryId(post.categoryId ?? (post.category ? "" : (flatCategories[0]?.id ?? "")));
     setIsPrivate(post.isPrivate);
     setPinned(post.pinned);
     setThumbnailUrl(post.thumbnailUrl ?? "");
@@ -126,7 +130,7 @@ export default function WritePostForm({ id }: Props) {
 
   const buildBody = (): PostBody => ({
     title,
-    category,
+    ...(categoryId ? { categoryId } : {}),
     content,
     isPrivate,
     pinned,
@@ -153,7 +157,7 @@ export default function WritePostForm({ id }: Props) {
     }, 1500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, category, content, isPrivate, pinned, thumbnailUrl, post]);
+  }, [title, categoryId, content, isPrivate, pinned, thumbnailUrl, post]);
 
   const saveMutation = useMutation({
     mutationFn: (body: PostBody) => api.patch(`/blog/posts/${id}`, { ...body, publish: true }),
@@ -218,22 +222,25 @@ export default function WritePostForm({ id }: Props) {
   }
   if (!post || !isOwnPost) return null;
 
+  const settingsProps = {
+    categories: categoryTree,
+    categoryId,
+    onCategoryChange: (id: string) => {
+      setCategoryId(id);
+      setIsDirty(true);
+    },
+    isPrivate,
+    onPrivateChange: (v: boolean) => {
+      setIsPrivate(v);
+      setIsDirty(true);
+    },
+  };
+
   return (
     <form id={FORM_ID} onSubmit={handleSubmit} className="flex gap-6">
-      {/* 왼쪽 글 설정 영역 (카테고리, 이후 공개 설정·즐겨찾기). 좁은 화면에서는 아직 숨김 */}
-      <WriteSidePanel
-        categories={categoryTree}
-        category={category}
-        onCategoryChange={(name) => {
-          setCategory(name);
-          setIsDirty(true);
-        }}
-        isPrivate={isPrivate}
-        onPrivateChange={(v) => {
-          setIsPrivate(v);
-          setIsDirty(true);
-        }}
-      />
+      {/* 글 설정(카테고리·공개 설정). xl 이상은 왼쪽 패널, 미만은 모바일 헤더 왼쪽 버튼으로 여는 시트 */}
+      <WriteSidePanel {...settingsProps} />
+      <WriteSettingsSheet {...settingsProps} />
 
       <div className="mx-auto flex min-w-0 max-w-4xl flex-1 flex-col gap-4">
         <input
@@ -243,7 +250,7 @@ export default function WritePostForm({ id }: Props) {
             setIsDirty(true);
           }}
           placeholder="제목"
-          className="border-b border-zinc-200 pb-2 text-2xl font-bold outline-none"
+          className="border-b border-border pb-2 text-2xl font-bold outline-none focus:border-zinc-500"
         />
 
         {/* 수정하는 동안에도 저장돼 있는 이전 요약을 계속 보여줌 (저장하면 새 내용 기준으로 다시 생성) */}
@@ -263,7 +270,7 @@ export default function WritePostForm({ id }: Props) {
           모바일에선 버튼이 위, 안내 문구가 아래로 (좁은 폭에서 겹치는 것 방지).
           sticky를 씀 — main이 스크롤 컨테이너라 데스크톱 AI 패널 폭만큼 자동으로 좁아짐
           (fixed였다면 뷰포트 전체 폭이라 옆 패널을 덮어버림) */}
-        <div className="sticky bottom-0 z-10 border-t border-zinc-200 bg-white">
+        <div className="sticky bottom-0 z-10 border-t border-border bg-white">
           <div className="mx-auto flex max-w-4xl flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex items-center gap-2">
               <button
@@ -288,12 +295,18 @@ export default function WritePostForm({ id }: Props) {
               </button>
             </div>
             {(autosaveMutation.isPending || autosavedAt) && (
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-muted-foreground">
                 {autosaveMutation.isPending
                   ? "임시 저장 중..."
                   : `임시 저장됨 · ${autosavedAt!.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`}
               </p>
             )}
+            {/* 메모 버튼은 데스크톱에서만 중앙 영역(이 바)의 오른쪽 끝에 둔다 — AI 패널 폭에 따라 같이 움직임.
+              좁은 화면에서는 오른쪽 아래 도크의 + 메뉴로 열린다(MemoPad가 등록).
+              출간 설정 화면이 열려 있는 동안은 두 버튼 모두 숨긴다(hidden) */}
+            <div className="hidden lg:ml-auto lg:block">
+              <MemoPad target={{ type: "post", id }} hidden={publishOpen} />
+            </div>
           </div>
         </div>
       </div>
@@ -310,9 +323,9 @@ export default function WritePostForm({ id }: Props) {
           setThumbnailUrl(url);
           setIsDirty(true);
         }}
-        category={category}
-        onCategoryChange={(name) => {
-          setCategory(name);
+        categoryId={categoryId}
+        onCategoryChange={(id) => {
+          setCategoryId(id);
           setIsDirty(true);
         }}
         categories={flatCategories}

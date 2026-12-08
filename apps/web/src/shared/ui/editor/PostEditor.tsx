@@ -1,13 +1,16 @@
 "use client";
 
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extension-placeholder";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table } from "@tiptap/extension-table";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useMediaQuery } from "@/shared/lib/useMediaQuery";
 import { SlashCommand } from "./slash-command";
 import { MarkdownPaste } from "./markdown-paste";
 import {
@@ -21,8 +24,18 @@ import {
 } from "./link-popover";
 import { toggleHeadingOnLine } from "./line-heading";
 import { TableToolbar } from "./TableToolbar";
+import { SelectionBubbleMenu } from "./SelectionBubbleMenu";
+import { ToolbarMoreMenu } from "./ToolbarMoreMenu";
+import { buildMoreItems, type ToolbarMoreState } from "./toolbar-items";
+import { toolbarButtonClass } from "./toolbar-button-style";
+import { TOOLBAR_SHORTCUTS } from "./toolbar-shortcuts";
+import { ShortcutTooltip } from "./ShortcutTooltip";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import { Callout } from "./CalloutView";
-import { DEFAULT_TABLE, TABLE_OPTIONS } from "./table-commands";
+import { TABLE_OPTIONS } from "./table-commands";
+import { ResizableImage } from "./image-extension";
+import { ImageUpload } from "./image-upload-extension";
+import { uploadPostImage } from "./image-upload";
 
 type Props = {
   content?: string;
@@ -38,7 +51,9 @@ type ActiveFormats = {
   h4: boolean;
   bold: boolean;
   italic: boolean;
+  strike: boolean;
   bulletList: boolean;
+  taskList: boolean;
   blockquote: boolean;
   code: boolean;
   link: boolean;
@@ -52,42 +67,87 @@ const NO_ACTIVE: ActiveFormats = {
   h4: false,
   bold: false,
   italic: false,
+  strike: false,
   bulletList: false,
+  taskList: false,
   blockquote: false,
   code: false,
   link: false,
   codeBlock: false,
 };
 
+// 입력 중 커서가 화면 가장자리에 닿기 전에 미리 스크롤하기 위한 여백(px). ProseMirror 기본값(threshold 0, margin 5)이면
+// 커서가 화면 맨 아래에 붙은 채로 입력된다. top은 sticky 툴바(데스크톱 1280px 기준 약 65px)에 커서가 가려지지 않게,
+// bottom은 글쓰기 화면의 sticky 저장 바(약 72px)에 가려지지 않게 그보다 크게 잡았다. 툴바가 더 많이 줄바꿈되는 폭에서는 부족할 수 있다.
+const SCROLL_PADDING = { top: 80, bottom: 160, left: 0, right: 0 };
+
 function ToolbarButton({
   onClick,
   active,
   disabled,
+  label,
+  hint,
   children,
 }: {
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
+  // 아이콘만 있는 버튼의 접근 가능한 이름·툴팁 (글자 버튼은 생략)
+  label?: string;
+  // 마우스를 올리면 이름과 단축키를 보여주는 말풍선. 있으면 브라우저 기본 툴팁(title)은 쓰지 않아 두 번 뜨지 않는다
+  hint?: { label: string; shortcut: string };
   children: React.ReactNode;
 }) {
-  return (
+  const button = (
     <button
       type="button"
+      aria-label={label}
+      title={hint ? undefined : label}
       onClick={onClick}
       disabled={disabled}
       aria-pressed={Boolean(active)}
-      className={`rounded px-2 py-1 text-sm disabled:cursor-not-allowed disabled:text-zinc-300 disabled:hover:bg-transparent ${
-        active ? "bg-zinc-900 font-medium text-white hover:bg-zinc-800" : "hover:bg-zinc-100"
+      className={`${toolbarButtonClass(active, "shrink-0 whitespace-nowrap px-2 py-1 text-sm")} ${
+        active ? "font-medium" : ""
       }`}
     >
       {children}
     </button>
   );
+  return hint ? (
+    <ShortcutTooltip label={hint.label} shortcut={hint.shortcut}>
+      {button}
+    </ShortcutTooltip>
+  ) : (
+    button
+  );
+}
+
+// 툴바 뒤쪽 아이콘 버튼 9개. 넓은 화면은 툴바에 펼쳐 보이고(ToolbarIconButtons), 좁은 화면은 `…` 팝오버에 담긴다(ToolbarMore).
+// 항목 정의는 buildMoreItems 한 곳이고, 링크 팝업을 여는 함수(ref를 쓴다)를 렌더 중에 함수 인자로 넘기지 않도록 컴포넌트 props로 받는다.
+function ToolbarIconButtons({ editor, state }: { editor: Editor; state: ToolbarMoreState }) {
+  return buildMoreItems(editor, state).map(({ key, label, icon: Icon, onClick, active, disabled, shortcut }) => (
+    <ToolbarButton
+      key={key}
+      label={label}
+      hint={shortcut ? { label, shortcut } : undefined}
+      onClick={onClick}
+      active={active}
+      disabled={disabled}
+    >
+      <Icon className="size-4" aria-hidden />
+    </ToolbarButton>
+  ));
+}
+
+function ToolbarMore({ editor, state }: { editor: Editor; state: ToolbarMoreState }) {
+  return <ToolbarMoreMenu items={buildMoreItems(editor, state)} />;
 }
 
 export default function PostEditor({ content = "", onChange, onUserEdit }: Props) {
   // 바깥에서 내려준 content를 에디터에 밀어넣는 동안 나오는 update는 사용자 편집이 아님
   const isSyncingRef = useRef(false);
+  // sm 미만이면 툴바 뒤쪽 아이콘 버튼을 `…` 팝오버로 접는다 (matchMedia가 없는 환경·서버에서는 false = 펼친 툴바)
+  const isNarrow = useMediaQuery("(max-width: 639px)");
   // 링크 주소 팝업 — 링크 글자에 마우스를 올려 나오는 편집 아이콘이나 툴바 '링크' 버튼을 누르면 글자 아래에 뜬다.
   // (링크 글자를 그냥 클릭하는 건 커서를 옮기려는 동작일 수 있어 팝업을 열지 않는다)
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -115,12 +175,21 @@ export default function PostEditor({ content = "", onChange, onUserEdit }: Props
       // 에디터 안에서는 링크를 클릭해도 이동하지 않고 커서만 들어가게 — 그래야 링크 글자를 골라 해제·수정할 수 있음
       StarterKit.configure({ link: { openOnClick: false } }),
       SlashCommand,
+      ImageUpload.configure({
+        upload: uploadPostImage,
+        onError: (message: string) => toast.error(message),
+      }),
       MarkdownPaste,
+      ResizableImage,
       Table.configure(TABLE_OPTIONS),
       TableRow,
       TableHeader,
       TableCell,
       Callout,
+      // 체크리스트(할 일 목록) — 줄 맨 앞에서 "[] "·"[ ] "·"[x] "를 치거나 슬래시 메뉴로 만든다(입력 규칙은 TaskItem 기본).
+      // nested: Tab/Shift+Tab으로 들여쓰기. 읽기 화면에서는 체크박스가 눌리지 않는다(shared/lib/task-list)
+      TaskList,
+      TaskItem.configure({ nested: true }),
       Placeholder.configure({
         placeholder: "내용을 입력하거나 '/'를 입력해 블록을 삽입하세요...",
       }),
@@ -132,6 +201,8 @@ export default function PostEditor({ content = "", onChange, onUserEdit }: Props
       if (!isSyncingRef.current) onUserEdit?.();
     },
     editorProps: {
+      scrollThreshold: SCROLL_PADDING,
+      scrollMargin: SCROLL_PADDING,
       handleDOMEvents: {
         mouseover: (view, event) => {
           const anchor = (event.target as HTMLElement | null)?.closest?.("a");
@@ -187,7 +258,9 @@ export default function PostEditor({ content = "", onChange, onUserEdit }: Props
         h4: editor.isActive("heading", { level: 4 }),
         bold: editor.isActive("bold"),
         italic: editor.isActive("italic"),
+        strike: editor.isActive("strike"),
         bulletList: editor.isActive("bulletList"),
+        taskList: editor.isActive("taskList"),
         blockquote: editor.isActive("blockquote"),
         code: editor.isActive("code"),
         link: findLinkRange(editor.state) !== null,
@@ -223,6 +296,21 @@ export default function PostEditor({ content = "", onChange, onUserEdit }: Props
 
   const active = activeState ?? NO_ACTIVE;
 
+  // 링크 글자 위(또는 링크를 포함한 선택)면 그 링크를 고치는 팝업, 아니면 새 링크 팝업 — 툴바와 선택 메뉴가 같이 쓴다
+  const openLinkPopup = () => {
+    if (!wrapperRef.current) return;
+    const state = computeLinkPopup(editor.view, wrapperRef.current);
+    if (state) setLinkPopup({ id: ++popupIdRef.current, state });
+  };
+
+  // 툴바 뒤쪽 버튼(전부 아이콘)이 쓰는 현재 상태
+  const moreState: ToolbarMoreState = {
+    active,
+    inTable: Boolean(inTable),
+    inCallout: Boolean(inCallout),
+    openLinkPopup,
+  };
+
   // 줄바꿈(<br>)으로 이어진 문단에선 누른 줄만 제목으로, 그 외에는 블록 전체를 토글
   const toggleHeading = (level: 1 | 2 | 3 | 4) => {
     editor.chain().focus().run();
@@ -232,118 +320,94 @@ export default function PostEditor({ content = "", onChange, onUserEdit }: Props
   };
 
   return (
-    <div ref={wrapperRef} className="relative rounded border border-zinc-200">
-      <div className="flex flex-wrap gap-1 border-b border-zinc-200 px-2 py-1.5">
-        <ToolbarButton
-          onClick={() => toggleHeading(1)}
-          active={active.h1}
-        >
-          H1
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => toggleHeading(2)}
-          active={active.h2}
-        >
-          H2
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => toggleHeading(3)}
-          active={active.h3}
-        >
-          H3
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => toggleHeading(4)}
-          active={active.h4}
-        >
-          H4
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          active={active.bold}
-        >
-          B
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          active={active.italic}
-        >
-          I
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          active={active.bulletList}
-        >
-          목록
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          active={active.blockquote}
-        >
-          인용
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => {
-            // 링크 글자 위(또는 링크를 포함한 선택)면 그 링크를 고치는 팝업, 아니면 새 링크 팝업
-            if (!wrapperRef.current) return;
-            const state = computeLinkPopup(editor.view, wrapperRef.current);
-            if (state) setLinkPopup({ id: ++popupIdRef.current, state });
-          }}
-          active={active.link}
-        >
-          링크
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleCode().run()}
-          active={active.code}
-        >
-          인라인 코드
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-          active={active.codeBlock}
-        >
-          코드 블록
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().insertTable(DEFAULT_TABLE).run()}
-          disabled={Boolean(inTable)}
-        >
-          표
-        </ToolbarButton>
-        <ToolbarButton
-          onClick={() => editor.chain().focus().toggleCallout().run()}
-          active={Boolean(inCallout)}
-        >
-          콜아웃
-        </ToolbarButton>
-        <span className="ml-auto self-center text-xs text-zinc-400">
-          &apos;/&apos;로 블록 삽입
-        </span>
+    // 바깥 래퍼의 아래 여백: 마지막 줄 아래에도 스크롤할 공간을 둬서 커서가 sticky 저장 바 위로 올라오게 한다.
+    // 테두리 박스 안에 넣으면 박스가 그만큼 길어 보이므로 박스 바깥에 둔다.
+    <div className="pb-[40vh]">
+      <div ref={wrapperRef} className="relative rounded border border-border">
+        {/* 글이 길어져 스크롤해도 서식 버튼이 항상 보이도록 위에 고정한다 (스크롤 컨테이너는 main).
+            좁은 화면에서는 여러 줄로 줄바꿈하면 고정 영역이 커지므로 한 줄 가로 스크롤로 둔다 */}
+        {/* 단축키 말풍선은 마우스를 올리고 0.4초 뒤에 뜬다 (Provider는 DOM을 만들지 않는다) */}
+        <TooltipProvider delay={400}>
+        <div className="sticky top-0 z-20 flex rounded-t border-b border-border bg-white">
+          <div className="hide-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 py-1.5 sm:flex-wrap sm:overflow-x-visible">
+          <ToolbarButton
+            onClick={() => toggleHeading(1)}
+            active={active.h1}
+          >
+            H1
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => toggleHeading(2)}
+            active={active.h2}
+          >
+            H2
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => toggleHeading(3)}
+            active={active.h3}
+          >
+            H3
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => toggleHeading(4)}
+            active={active.h4}
+          >
+            H4
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleBold().run()}
+            active={active.bold}
+            hint={{ label: "굵게", shortcut: TOOLBAR_SHORTCUTS.bold.key }}
+          >
+            B
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+            active={active.italic}
+            hint={{ label: "기울임", shortcut: TOOLBAR_SHORTCUTS.italic.key }}
+          >
+            I
+          </ToolbarButton>
+          <ToolbarButton
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+            active={active.strike}
+            hint={{ label: "취소선", shortcut: TOOLBAR_SHORTCUTS.strike.key }}
+          >
+            취소선
+          </ToolbarButton>
+          {!isNarrow && <ToolbarIconButtons editor={editor} state={moreState} />}
+          <span className="ml-auto hidden shrink-0 self-center whitespace-nowrap pl-2 text-xs text-muted-foreground lg:inline">
+            &apos;/&apos;로 블록 삽입
+          </span>
+          </div>
+          {isNarrow && <ToolbarMore editor={editor} state={moreState} />}
+        </div>
+        </TooltipProvider>
+        <EditorContent editor={editor} className="px-4 py-3" />
+        <SelectionBubbleMenu editor={editor} onLink={openLinkPopup} />
+        <TableToolbar editor={editor} wrapperRef={wrapperRef} />
+        {linkHover && !linkPopup && (
+          <LinkEditButton
+            state={linkHover}
+            onEnter={cancelHoverHide}
+            onLeave={hideHoverSoon}
+            onEdit={() => {
+              if (!wrapperRef.current) return;
+              const state = computeLinkPopup(editor.view, wrapperRef.current, linkHover.pos);
+              setLinkHover(null);
+              if (state) setLinkPopup({ id: ++popupIdRef.current, state });
+            }}
+          />
+        )}
+        {linkPopup && (
+          <LinkPopover
+            key={linkPopup.id}
+            editor={editor}
+            state={linkPopup.state}
+            onClose={closeLinkPopup}
+          />
+        )}
       </div>
-      <EditorContent editor={editor} className="px-4 py-3" />
-      <TableToolbar editor={editor} wrapperRef={wrapperRef} />
-      {linkHover && !linkPopup && (
-        <LinkEditButton
-          state={linkHover}
-          onEnter={cancelHoverHide}
-          onLeave={hideHoverSoon}
-          onEdit={() => {
-            if (!wrapperRef.current) return;
-            const state = computeLinkPopup(editor.view, wrapperRef.current, linkHover.pos);
-            setLinkHover(null);
-            if (state) setLinkPopup({ id: ++popupIdRef.current, state });
-          }}
-        />
-      )}
-      {linkPopup && (
-        <LinkPopover
-          key={linkPopup.id}
-          editor={editor}
-          state={linkPopup.state}
-          onClose={closeLinkPopup}
-        />
-      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Toaster } from "sonner";
 import { Nav } from "@/widgets/nav";
 import { ChatWorkspace } from "@/widgets/chat-dock";
+import { GlobalMemoPad } from "@/widgets/global-memo";
 import { MarkInoteUsed } from "@/features/mark-inote-used";
 import { ReactQueryProvider } from "@/shared/lib/query-client";
 import { MockProvider } from "./MockProvider";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ReactQueryProvider>
           <Suspense>
             <ChatWorkspace
+              floating={<GlobalMemoPad />}
               nav={
                 <Suspense>
                   <Nav />

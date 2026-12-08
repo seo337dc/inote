@@ -27,10 +27,22 @@ vi.mock("@/widgets/post-outline", () => ({
   ),
 }));
 vi.mock("@/shared/lib/auth-client", () => ({ useSession: vi.fn() }));
-vi.mock("./TogglePinButton", () => ({ default: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 vi.mock("./EditPostLink", () => ({ default: () => null }));
-vi.mock("./DeletePostButton", () => ({ default: () => null }));
+// 작성자 메뉴(⋯)는 PostActionsMenu.test.tsx에서 따로 검증한다 — 여기서는 글 정보를 받아 그려지는지만 본다
+vi.mock("./PostActionsMenu", () => ({ default: ({ post }: { post: { id: string } }) => <div data-testid="post-actions-menu">{post.id}</div> }));
 vi.mock("./PostSummarySection", () => ({ default: () => null }));
+
+describe("PostArticle — 목록으로 돌아가기", () => {
+  it("글 맨 위에 '← 목록으로' 버튼이 있고, 카테고리 경로·제목보다 먼저 나온다", () => {
+    vi.mocked(useSession).mockReturnValue({ data: null, isPending: false } as unknown as ReturnType<typeof useSession>);
+    render(<PostArticle post={makePost("p1")} />);
+
+    const button = screen.getByRole("button", { name: "← 목록으로" });
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(button.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
 
 describe("PostArticle — 작성자", () => {
   function loginAs(userId: string | null) {
@@ -80,19 +92,19 @@ describe("PostArticle — 카테고리 경로", () => {
 
   it("제목 위에 카테고리 경로('학습 > AI')를 보여주고, 작성자 본인이면 각 이름이 나의 글 목록 링크다", () => {
     loginAs("u1");
-    render(<PostArticle post={makePost("p1", { userId: "u1", category: "AI", categoryPath: ["학습", "AI"] })} />);
+    render(<PostArticle post={makePost("p1", { userId: "u1", category: "AI", categoryId: "c2", categoryPath: [{ id: "c1", name: "학습" }, { id: "c2", name: "AI" }] })} />);
 
     const nav = screen.getByRole("navigation", { name: "카테고리 경로" });
     expect(within(nav).getByRole("link", { name: "학습" })).toHaveAttribute(
       "href",
-      `/my-posts?category=${encodeURIComponent("학습")}`,
+      "/my-posts?categoryId=c1",
     );
-    expect(within(nav).getByRole("link", { name: "AI" })).toHaveAttribute("href", "/my-posts?category=AI");
+    expect(within(nav).getByRole("link", { name: "AI" })).toHaveAttribute("href", "/my-posts?categoryId=c2");
   });
 
   it("다른 사람이 보면 같은 경로를 링크 없이 글자로만 보여준다", () => {
     loginAs(null);
-    render(<PostArticle post={makePost("p1", { category: "AI", categoryPath: ["학습", "AI"] })} />);
+    render(<PostArticle post={makePost("p1", { category: "AI", categoryId: "c2", categoryPath: [{ id: "c1", name: "학습" }, { id: "c2", name: "AI" }] })} />);
 
     const nav = screen.getByRole("navigation", { name: "카테고리 경로" });
     expect(within(nav).queryByRole("link")).toBeNull();
@@ -101,7 +113,7 @@ describe("PostArticle — 카테고리 경로", () => {
 
   it("BE가 아직 경로를 안 보내면 카테고리 이름 하나만 보여준다", () => {
     loginAs("u1");
-    render(<PostArticle post={makePost("p1", { userId: "u1", category: "학습" })} />);
+    render(<PostArticle post={makePost("p1", { userId: "u1", category: "학습", categoryId: "c1" })} />);
 
     const nav = screen.getByRole("navigation", { name: "카테고리 경로" });
     expect(within(nav).getAllByRole("link")).toHaveLength(1);
@@ -197,5 +209,83 @@ describe("PostArticle — 카테고리·목차 접기", () => {
 
     expect(screen.queryByRole("button", { name: /목차/ })).toBeNull();
     expect(screen.getByRole("button", { name: "카테고리 접기" })).toBeInTheDocument();
+  });
+});
+
+describe("PostArticle — 보관한 글 안내", () => {
+  it("보관한 글이면 목록에는 나오지 않고 작성자만 볼 수 있다는 안내를 보여준다", () => {
+    vi.mocked(useSession).mockReturnValue({ data: null, isPending: false } as unknown as ReturnType<typeof useSession>);
+    render(<PostArticle post={makePost("p1", { archivedAt: "2026-10-01T00:00:00.000Z" })} />);
+
+    expect(screen.getByRole("note")).toHaveTextContent("보관된 글이에요");
+  });
+
+  it("보관하지 않은 글에는 안내가 없다", () => {
+    vi.mocked(useSession).mockReturnValue({ data: null, isPending: false } as unknown as ReturnType<typeof useSession>);
+    render(<PostArticle post={makePost("p1")} />);
+
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+});
+
+describe("PostArticle — 임시저장 글 안내", () => {
+  it("발행 전 글(임시저장)이면 작성자만 볼 수 있다는 안내를 보여준다", () => {
+    vi.mocked(useSession).mockReturnValue({ data: null, isPending: false } as unknown as ReturnType<typeof useSession>);
+    render(<PostArticle post={makePost("p1", { publishedAt: null })} />);
+
+    expect(screen.getByRole("note")).toHaveTextContent("임시저장 글이에요");
+  });
+
+  it("발행된 글에는 임시저장 안내가 없다", () => {
+    vi.mocked(useSession).mockReturnValue({ data: null, isPending: false } as unknown as ReturnType<typeof useSession>);
+    render(<PostArticle post={makePost("p1")} />);
+
+    expect(screen.queryByText(/임시저장 글이에요/)).toBeNull();
+  });
+});
+
+describe("PostArticle — 작성자 메뉴", () => {
+  it("글 정보를 넘겨 작성자 메뉴(⋯)를 그린다 (보이는 조건은 메뉴가 판단한다)", () => {
+    vi.mocked(useSession).mockReturnValue({ data: null, isPending: false } as unknown as ReturnType<typeof useSession>);
+    render(<PostArticle post={makePost("p1")} />);
+
+    expect(screen.getByTestId("post-actions-menu")).toHaveTextContent("p1");
+  });
+});
+
+describe("PostArticle — 체크리스트는 보기 전용", () => {
+  // Tiptap이 저장하는 모양 (getHTML)
+  const item = (checked: boolean, text: string) =>
+    `<li data-checked="${checked}" data-type="taskItem"><label><input type="checkbox"${
+      checked ? ' checked="checked"' : ""
+    }><span></span></label><div><p>${text}</p></div></li>`;
+  const content = `<ul data-type="taskList">${item(true, "끝낸 일")}${item(false, "할 일")}</ul>`;
+
+  function renderArticle() {
+    vi.mocked(useSession).mockReturnValue({ data: null, isPending: false } as unknown as ReturnType<typeof useSession>);
+    const { container } = render(<PostArticle post={makePost("p1", { content })} />);
+    return Array.from(container.querySelectorAll<HTMLInputElement>('ul[data-type="taskList"] input[type="checkbox"]'));
+  }
+
+  it("체크박스가 모두 비활성(disabled)이다", () => {
+    const boxes = renderArticle();
+
+    expect(boxes).toHaveLength(2);
+    expect(boxes.every((box) => box.disabled)).toBe(true);
+  });
+
+  it("에디터에서 체크한 상태는 그대로 보인다 (체크됨 / 안 됨)", () => {
+    const boxes = renderArticle();
+
+    expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+  });
+
+  it("눌러도 체크 상태가 바뀌지 않는다 (저장되지 않는 체크를 보여 주지 않는다)", async () => {
+    const boxes = renderArticle();
+
+    await userEvent.click(boxes[1]);
+    await userEvent.click(boxes[0]);
+
+    expect(boxes.map((box) => box.checked)).toEqual([true, false]);
   });
 });

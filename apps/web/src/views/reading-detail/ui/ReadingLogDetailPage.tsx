@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { ReadingLog } from "@/entities/reading-log";
 import { api, ApiError } from "@/shared/lib/api";
 import { buildToc } from "@/shared/lib/toc";
+import { lockTaskCheckboxes } from "@/shared/lib/task-list";
 import { ContentToc } from "@/shared/ui/content-toc";
 import DeleteReadingLogButton from "./DeleteReadingLogButton";
 import EditReadingLogLink from "./EditReadingLogLink";
@@ -29,7 +30,9 @@ export default async function ReadingLogDetailPage({ id }: Props) {
   const started = formatDate(readingLog.startedAt);
   const finished = formatDate(readingLog.finishedAt);
   // 독후감 본문의 h1~h3에 id를 달고 목차 항목을 뽑는다 (글 상세와 같은 방식)
-  const { html, items } = buildToc(readingLog.content);
+  const { html: tocHtml, items } = buildToc(readingLog.content);
+  // 상세 화면의 체크리스트는 보기 전용 — 체크박스를 눌러도 바뀌지 않는다
+  const html = lockTaskCheckboxes(tocHtml);
 
   return (
     <div className="@container">
@@ -37,7 +40,7 @@ export default async function ReadingLogDetailPage({ id }: Props) {
       <div className="mx-auto flex max-w-6xl gap-8 px-6 py-16">
         <article className="mx-auto min-w-0 max-w-4xl flex-1">
           <div className="mb-3 flex items-center justify-between">
-            <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-400">
+            <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
               독서 기록
             </span>
             <div className="flex items-center gap-3">
@@ -64,10 +67,10 @@ export default async function ReadingLogDetailPage({ id }: Props) {
             <div>
               <h1 className="mb-1 text-3xl font-bold">{readingLog.title}</h1>
               {readingLog.author && (
-                <p className="mb-1 text-zinc-500">{readingLog.author}</p>
+                <p className="mb-1 text-muted-foreground">{readingLog.author}</p>
               )}
               {(started || finished) && (
-                <p className="text-sm text-zinc-400">
+                <p className="text-sm text-muted-foreground">
                   {started ?? "?"} ~ {finished ?? "읽는 중"}
                 </p>
               )}
@@ -81,11 +84,11 @@ export default async function ReadingLogDetailPage({ id }: Props) {
           {readingLog.content.trim() ? (
             // 본인만 쓰는 개인 블로그와 동일한 신뢰 경계 — 별도 sanitize 없이 그대로 렌더.
             <div
-              className="prose prose-zinc max-w-none rounded-2xl border border-zinc-200 bg-white p-8 break-words shadow-sm"
+              className="prose prose-zinc max-w-none rounded-2xl border border-border bg-white p-8 break-words shadow-sm"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           ) : (
-            <p className="rounded-2xl border border-dashed border-zinc-200 bg-white p-8 text-center text-zinc-400">
+            <p className="rounded-2xl border border-dashed border-border bg-white p-8 text-center text-muted-foreground">
               아직 독후감이 없어요.
             </p>
           )}

@@ -215,7 +215,7 @@ export default function WriteReadingLogForm({ id }: Props) {
           ) : (
             <label
               htmlFor="cover-image-input"
-              className="flex size-32 cursor-pointer flex-col items-center justify-center gap-1 rounded border border-dashed border-zinc-300 text-zinc-400 hover:border-zinc-400 hover:text-zinc-500"
+              className="flex size-32 cursor-pointer flex-col items-center justify-center gap-1 rounded border border-dashed border-zinc-300 text-muted-foreground hover:border-zinc-400 hover:text-muted-foreground"
             >
               <ImagePlus className="size-6" />
               <span className="text-xs">
@@ -233,7 +233,7 @@ export default function WriteReadingLogForm({ id }: Props) {
               setIsDirty(true);
             }}
             placeholder="책 제목"
-            className="w-full min-w-0 border-b border-zinc-200 pb-2 text-2xl font-bold outline-none"
+            className="w-full min-w-0 border-b border-border pb-2 text-2xl font-bold outline-none focus:border-zinc-500"
           />
           <input
             value={author}
@@ -242,9 +242,9 @@ export default function WriteReadingLogForm({ id }: Props) {
               setIsDirty(true);
             }}
             placeholder="작가"
-            className="w-full min-w-0 rounded border border-zinc-300 px-3 py-1.5 text-sm outline-none"
+            className="w-full min-w-0 rounded border border-zinc-300 px-3 py-1.5 text-sm outline-none focus:border-zinc-500"
           />
-          <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-500">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <input
               type="date"
               value={startedAt}
@@ -252,7 +252,7 @@ export default function WriteReadingLogForm({ id }: Props) {
                 setStartedAt(e.target.value);
                 setIsDirty(true);
               }}
-              className="min-w-0 rounded border border-zinc-300 px-2 py-1.5 text-sm outline-none"
+              className="min-w-0 rounded border border-zinc-300 px-2 py-1.5 text-sm outline-none focus:border-zinc-500"
             />
             <span>~</span>
             <input
@@ -262,7 +262,7 @@ export default function WriteReadingLogForm({ id }: Props) {
                 setFinishedAt(e.target.value);
                 setIsDirty(true);
               }}
-              className="min-w-0 rounded border border-zinc-300 px-2 py-1.5 text-sm outline-none"
+              className="min-w-0 rounded border border-zinc-300 px-2 py-1.5 text-sm outline-none focus:border-zinc-500"
             />
           </div>
         </div>
@@ -272,7 +272,7 @@ export default function WriteReadingLogForm({ id }: Props) {
 
       {error && <p className="text-sm text-red-500">{error}</p>}
 
-      <div className="sticky bottom-0 z-10 border-t border-zinc-200 bg-white">
+      <div className="sticky bottom-0 z-10 border-t border-border bg-white">
         <div className="mx-auto flex max-w-4xl flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex items-center gap-2">
             <button
@@ -292,7 +292,7 @@ export default function WriteReadingLogForm({ id }: Props) {
             </button>
           </div>
           {(autosaveMutation.isPending || autosavedAt) && (
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-muted-foreground">
               {autosaveMutation.isPending
                 ? "임시 저장 중..."
                 : `임시 저장됨 · ${autosavedAt!.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`}

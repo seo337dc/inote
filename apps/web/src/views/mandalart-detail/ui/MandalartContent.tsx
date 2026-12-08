@@ -60,7 +60,7 @@ export default function MandalartContent({ item }: Props) {
       <div className="mb-6 flex items-center gap-2">
         <label
           className={`flex items-center gap-1.5 text-sm ${
-            isAdmin ? "cursor-pointer text-zinc-600" : "text-zinc-400"
+            isAdmin ? "cursor-pointer text-zinc-600" : "text-muted-foreground"
           }`}
         >
           <input
@@ -81,7 +81,7 @@ export default function MandalartContent({ item }: Props) {
             onChange={(e) => setDraft(e.target.value)}
             rows={12}
             placeholder="마크다운으로 정리 내용을 작성하세요..."
-            className="w-full resize-none rounded border border-zinc-300 p-4 font-mono text-sm outline-none"
+            className="w-full resize-none rounded border border-zinc-300 p-4 font-mono text-sm outline-none focus:border-zinc-500"
           />
           {contentMutation.isError && (
             <p className="mt-2 text-sm text-red-500">저장에 실패했어요. 다시 시도해주세요.</p>
@@ -104,11 +104,11 @@ export default function MandalartContent({ item }: Props) {
               </Button>
             </div>
           )}
-          <div className="min-h-[8rem] rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-700 shadow-sm">
+          <div className="min-h-[8rem] rounded-2xl border border-border bg-white p-6 text-sm text-zinc-700 shadow-sm">
             {savedContent.trim() ? (
               <Markdown text={savedContent} />
             ) : (
-              <p className="text-zinc-400">아직 정리된 내용이 없어요.</p>
+              <p className="text-muted-foreground">아직 정리된 내용이 없어요.</p>
             )}
           </div>
         </div>

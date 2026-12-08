@@ -1,11 +1,11 @@
 export type { Category, CategoryNode } from "./model/types";
-export { CATEGORIES } from "./model/data";
 export { useCategories } from "./model/useCategories";
 export { useCreateCategory } from "./model/useCreateCategory";
 export { buildCategoryTree, flattenCategoryTree, rollupCategoryCounts, MAX_CATEGORY_DEPTH } from "./lib/tree";
 export { useMoveCategory } from "./model/useMoveCategory";
 export { canMove, evaluateDrop, moveCategory, resolveDrop } from "./lib/move";
 export type { DropZone, MoveTarget } from "./lib/move";
+export { moveErrorMessage } from "./lib/move-error";
 export { useRenameCategory } from "./model/useRenameCategory";
 export { checkCategoryName, checkNewCategoryName, MAX_CATEGORY_NAME_LENGTH } from "./lib/rename";
 export type { NameCheck, NewNameCheck } from "./lib/rename";

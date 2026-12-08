@@ -1,5 +1,7 @@
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { remarkBreakTags } from "@/shared/lib/remark-break-tags";
+import { isInlineCode } from "@/shared/lib/markdown-code";
 
 const components: Components = {
   p: ({ children }) => <p className="mb-3 leading-relaxed last:mb-0">{children}</p>,
@@ -16,7 +18,7 @@ const components: Components = {
     </a>
   ),
   code: ({ className, children }) => {
-    if (!className) {
+    if (isInlineCode(className, children)) {
       return (
         <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.85em]">
           {children}
@@ -31,11 +33,11 @@ const components: Components = {
     </pre>
   ),
   blockquote: ({ children }) => (
-    <blockquote className="mb-3 border-l-2 border-zinc-300 pl-3 text-zinc-500 last:mb-0">
+    <blockquote className="mb-3 border-l-2 border-zinc-300 pl-3 text-muted-foreground last:mb-0">
       {children}
     </blockquote>
   ),
-  hr: () => <hr className="my-3 border-zinc-200" />,
+  hr: () => <hr className="my-3 border-border" />,
 };
 
 type Props = {
@@ -46,7 +48,7 @@ type Props = {
 // 테이블/복사버튼 등 채팅 전용 UI는 없음).
 export default function Markdown({ text }: Props) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreakTags]} components={components}>
       {text}
     </ReactMarkdown>
   );

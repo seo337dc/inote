@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import PostList from "./PostList";
 import { makePost } from "@/test/fixtures/posts";
 
@@ -53,7 +54,7 @@ describe("PostList — 제목·작성자 링크", () => {
 
 describe("PostList — 카테고리 경로", () => {
   it("카드 배지에 카테고리 경로('학습 > AI')를 보여준다", () => {
-    render(<PostList posts={[makePost("a", { category: "AI", categoryPath: ["학습", "AI"] })]} />);
+    render(<PostList posts={[makePost("a", { category: "AI", categoryId: "c2", categoryPath: [{ id: "c1", name: "학습" }, { id: "c2", name: "AI" }] })]} />);
 
     expect(screen.getByText("학습 > AI")).toBeInTheDocument();
   });
@@ -102,5 +103,45 @@ describe("PostList — 작성·수정 시각", () => {
     const [editedRow, plainRow] = screen.getAllByRole("listitem");
     expect(within(editedRow).getByText("생성일 : 2026.10.01 14:30 / 수정일 : 2026.10.02 09:12")).toBeInTheDocument();
     expect(within(plainRow).getByText("생성일 : 2026.10.01 14:30")).toBeInTheDocument();
+  });
+});
+
+describe("PostList — 선택 모드(보관함 일괄 처리)", () => {
+  it("selection이 없으면 체크박스가 없다 (지금 모양 그대로)", () => {
+    render(<PostList posts={[makePost("p1")]} />);
+
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("selection이 있으면 글마다 체크박스가 있고, 선택한 글만 체크되어 있다", () => {
+    render(
+      <PostList
+        posts={[makePost("a", { title: "가" }), makePost("b", { title: "나" })]}
+        selection={{ selectedIds: new Set(["b"]), onToggle: vi.fn() }}
+      />,
+    );
+
+    expect(screen.getByRole("checkbox", { name: "가 선택" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "나 선택" })).toBeChecked();
+  });
+
+  it("체크박스를 누르면 그 글의 id로 onToggle이 불린다", async () => {
+    const onToggle = vi.fn();
+    render(<PostList posts={[makePost("a", { title: "가" })]} selection={{ selectedIds: new Set(), onToggle }} />);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "가 선택" }));
+
+    expect(onToggle).toHaveBeenCalledWith("a");
+  });
+});
+
+describe("PostList — 썸네일 로딩", () => {
+  // 목록은 화면 밖에 있는 항목이 많아서, 썸네일을 한꺼번에 받으면 첫 화면이 느려진다. 보이기 직전에 받도록 한다.
+  it("썸네일은 지연 로딩·비동기 디코딩으로 불러온다", () => {
+    const { container } = render(<PostList posts={[makePost("p1", { thumbnailUrl: "https://img.test/a.png" })]} />);
+
+    const img = container.querySelector("img");
+    expect(img).toHaveAttribute("loading", "lazy");
+    expect(img).toHaveAttribute("decoding", "async");
   });
 });

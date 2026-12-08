@@ -1,29 +1,24 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PostEditor from "./PostEditor";
+import { type EditorElement } from "@/test/editor";
 
-type ProseMirrorEl = HTMLElement & {
-  editor: {
-    commands: { insertContent: (c: string) => void; setTextSelection: (p: number | { from: number; to: number }) => void };
-    view: { someProp: (name: string, f: (handler: unknown) => unknown) => unknown };
-  };
-};
 
 async function findEditorEl(container: HTMLElement) {
   await waitFor(() => expect(container.querySelector(".ProseMirror")).not.toBeNull());
-  return container.querySelector(".ProseMirror") as ProseMirrorEl;
+  return container.querySelector(".ProseMirror") as EditorElement;
 }
 
-beforeAll(() => {
-  // jsdom엔 레이아웃이 없어서, focus()가 부르는 ProseMirror의 scrollIntoView(커서 좌표 계산)가 터진다
-  const rect = { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
-  Range.prototype.getClientRects = () =>
-    ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
-  Range.prototype.getBoundingClientRect = () => ({ ...rect, toJSON: () => rect }) as DOMRect;
-});
-
 describe("PostEditor", () => {
+  it("'/'로 블록 삽입 안내 문구는 lg 이상에서만 보이도록 클래스가 걸려 있다", async () => {
+    // jsdom은 미디어 쿼리를 평가하지 못하므로 실제 숨김은 브라우저에서 확인한다 — 여기서는 클래스 회귀만 막는다
+    const { container } = render(<PostEditor content="" onChange={vi.fn()} />);
+    await findEditorEl(container);
+    const hint = screen.getByText("'/'로 블록 삽입");
+    expect(hint).toHaveClass("hidden", "lg:inline");
+  });
+
   it("바깥에서 내려준 content를 불러올 때는 호출되지 않는다", async () => {
     const onUserEdit = vi.fn();
     const { container, rerender } = render(
@@ -221,5 +216,27 @@ describe("PostEditor", () => {
     await user.click(screen.getByRole("button", { name: "H3" }));
     expect(el.querySelector("h3")).toBeNull();
     expect(el.querySelector("p")?.textContent).toBe("소제목 후보");
+  });
+
+  it("커서가 화면 가장자리에 닿기 전에 미리 스크롤되도록 threshold/margin이 설정되어 있다", async () => {
+    // 지켜주는 것: ProseMirror 기본값(threshold 0, margin 5)이면 커서가 화면 맨 아래에 붙은 채로 입력된다.
+    // 실제 스크롤 동작은 jsdom에 레이아웃이 없어 못 잡으므로 설정값만 확인한다.
+    const { container } = render(<PostEditor content="" onChange={vi.fn()} />);
+    const el = await findEditorEl(container);
+    const props = (el.editor.view as unknown as { props: Record<string, unknown> }).props;
+
+    expect(props.scrollThreshold).toEqual({ top: 80, bottom: 160, left: 0, right: 0 });
+    expect(props.scrollMargin).toEqual({ top: 80, bottom: 160, left: 0, right: 0 });
+  });
+
+  it("에디터 박스 바깥 아래에 스크롤 여유 공간이 있다 (박스 안쪽이 아니라 테두리 밖)", async () => {
+    // 지켜주는 것: 마지막 줄 아래에도 스크롤 공간이 있어야 sticky 저장 바에 가려지지 않는다.
+    // 테두리 박스(.border) 안에 넣으면 박스가 40vh 늘어나 보이므로 바깥 래퍼에 둔다.
+    const { container } = render(<PostEditor content="" onChange={vi.fn()} />);
+    await findEditorEl(container);
+
+    const outer = container.firstElementChild as HTMLElement;
+    expect(outer.className).toContain("pb-[40vh]");
+    expect((outer.firstElementChild as HTMLElement).className).toContain("border");
   });
 });

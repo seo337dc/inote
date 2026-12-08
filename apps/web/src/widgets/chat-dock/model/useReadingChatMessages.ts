@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { AI_API_URL } from "@/shared/lib/ai-url";
 import type { ChatMessage } from "./types";
 
-const AI_API_URL = process.env.NEXT_PUBLIC_AI_API_URL;
-
 const READING_SUGGESTIONS = ["이번 달 베스트셀러 알려줘", "책 추천해줘", "이 책 가격이 궁금해"];
+// 세션이 없는 모드라 "답변 중" 표시를 쓸 대화 목록이 없다
+const NO_ANSWERING_SESSIONS: ReadonlySet<string> = new Set();
 
 // 독서 상담 채팅 — inote-ai의 /reading-chat/stream을 씀. 대화를 DB에 저장하지 않고
 // (세션 목록·검색 없음), 그때그때 휘발성으로 주고받는 훨씬 단순한 버전.
@@ -15,11 +16,26 @@ const READING_SUGGESTIONS = ["이번 달 베스트셀러 알려줘", "책 추천
 export function useReadingChatMessages() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const sendingRef = useRef(false);
 
+  // 답변이 끝날 때까지 다음 전송을 막는다 — 막지 않으면 두 답변이 섞여 들어온다.
+  // state는 화면(로딩·버튼 비활성)용이고, 같은 틱에 두 번 눌리는 경우는 ref로 막는다.
   async function sendMessage(text: string) {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || sendingRef.current) return;
 
+    sendingRef.current = true;
+    setIsSending(true);
+    try {
+      await streamReply(trimmed);
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+    }
+  }
+
+  async function streamReply(trimmed: string) {
     const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", text: trimmed };
     const assistantId = crypto.randomUUID();
     const history = [...messages, userMessage];
@@ -95,9 +111,11 @@ export function useReadingChatMessages() {
     messages,
     input,
     setInput,
+    isSending,
     handleSend,
     sendPreset,
     sessions: [],
+    answeringSessionIds: NO_ANSWERING_SESSIONS,
     activeSessionId: null,
     activeSessionTitle: firstUserMessage || null,
     startNewSession,

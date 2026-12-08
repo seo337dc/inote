@@ -29,10 +29,10 @@ export default function TodosPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 lg:px-6 lg:py-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <h1 className="text-xl font-bold">할 일</h1>
       </div>
-      <p className="mb-6 text-sm text-zinc-500">나만 보는 개인 할 일 목록입니다.</p>
+      <p className="mb-6 text-sm text-muted-foreground">나만 보는 개인 할 일 목록입니다.</p>
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} ariaLabel="할 일 보기" idPrefix="todos" />
 
@@ -45,7 +45,7 @@ export default function TodosPage() {
         {tab === "daily" ? (
           <DailyTab />
         ) : (
-          <p className="py-10 text-center text-sm text-zinc-400">묶음과 작업 화면은 다음 단계에서 만들어요.</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">묶음과 작업 화면은 다음 단계에서 만들어요.</p>
         )}
       </div>
     </div>
