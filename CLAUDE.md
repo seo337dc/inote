@@ -21,7 +21,7 @@ iNote 시리즈의 개인 기록 앱. devlog-llm(개인 실험용 선행 프로�
 
 ## 현재 상태
 
-구현된 기능은 [`README.md`](./README.md)의 "구현된 기능"과 `apps/web/src/app`이 소스다(여기에 목록을 옮겨 적지 않는다). 일지(`/journal`)·대시보드(`/dashboard`)는 "준비 중" 화면만 있고 모바일 앱(`apps/app`)은 미착수다. 구현 경위는 [`docs/devlog/fe.md`](./docs/devlog/fe.md), 세션 인수인계·운영 반영 여부는 [`docs/handoff/HANDOFF.md`](./docs/handoff/HANDOFF.md).
+구현된 기능은 [`README.md`](./README.md)의 "구현된 기능"과 `apps/web/src/app`이 소스다(여기에 목록을 옮겨 적지 않는다). 일지(`/journal`)·대시보드(`/dashboard`)는 "준비 중" 화면만 있고 모바일 앱(`apps/app`)은 미착수다. 구현 경위는 [`docs/devlog/fe.md`](./docs/devlog/fe.md), 세션 인수인계·운영 반영 여부는 [`docs/handoff/HANDOFF.md`](./docs/handoff/HANDOFF.md). 독서 기능은 "시각화된 독서 블로그"(책→글 연결 + AI 삽화)로 재기획 중이고 초안·남은 결정은 [`docs/READING_FEATURE.md`](./docs/READING_FEATURE.md)(코드 미착수).
 
 ## 레포 구조
 
