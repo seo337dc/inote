@@ -23,8 +23,6 @@ iNote 시리즈의 개인 기록 앱. devlog-llm(개인 실험용 선행 프로�
 
 구현된 기능은 [`README.md`](./README.md)의 "구현된 기능"과 `apps/web/src/app`이 소스다(여기에 목록을 옮겨 적지 않는다). 일지(`/journal`)·대시보드(`/dashboard`)는 "준비 중" 화면만 있고 모바일 앱(`apps/app`)은 미착수다. 구현 경위는 [`docs/devlog/fe.md`](./docs/devlog/fe.md), 세션 인수인계·운영 반영 여부는 [`docs/handoff/HANDOFF.md`](./docs/handoff/HANDOFF.md).
 
-할일은 2026-10-12부터 `[오늘의 할일 | 할 일]` 탭(루틴+그날 항목 / 묶음>작업)으로 재기획 중이다. 기획 결정은 [`docs/TODO_FEATURE.md`](./docs/TODO_FEATURE.md), "오늘의 할일" 탭만 FE로 구현됐다(MSW 가짜 서버, BE 미구현) — **BE가 붙기 전에는 `main`에 머지 금지**(운영 `/todos`가 깨짐).
-
 ## 레포 구조
 
 트리와 문서 목록은 [`README.md`](./README.md)가 기준이다. 알아둘 것:
