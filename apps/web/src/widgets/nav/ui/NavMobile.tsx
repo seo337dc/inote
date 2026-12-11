@@ -21,6 +21,9 @@ import { NAV_LINKS } from "../model/links";
 import AuthNavAction from "./AuthNavAction";
 import DraftNotificationBell from "./DraftNotificationBell";
 
+// 카테고리 필터를 메뉴 시트 안에 보여주는 나의 글 계열 화면(탭) 경로 — 임시저장(/my-posts/drafts)에는 카테고리 필터가 없다
+const MY_POSTS_FILTER_PATHS = ["/my-posts", "/my-posts/private", "/my-posts/archive"];
+
 export default function NavMobile() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -84,11 +87,12 @@ export default function NavMobile() {
             />
           </nav>
 
-          {(pathname === "/my-posts" || pathname === "/my-posts/archive") && (
+          {MY_POSTS_FILTER_PATHS.includes(pathname) && (
             <div className="mt-2 border-t border-border px-4 pt-4">
               <MyCategoryFilter
                 basePath={pathname}
                 archived={pathname === "/my-posts/archive"}
+                privateOnly={pathname === "/my-posts/private"}
                 activeCategoryId={activeCategoryId}
                 q={searchParams.get("q")}
                 onNavigate={() => setOpen(false)}
@@ -107,18 +111,20 @@ export default function NavMobile() {
 function MyCategoryFilter({
   basePath,
   archived,
+  privateOnly,
   activeCategoryId,
   q,
   onNavigate,
 }: {
   basePath: string;
   archived: boolean;
+  privateOnly: boolean;
   activeCategoryId: string | null;
   q: string | null;
   onNavigate: () => void;
 }) {
   const categoriesQuery = useCategories();
-  const myPosts = useMyPosts(1, 1, null, null, archived);
+  const myPosts = useMyPosts(1, 1, null, null, archived, privateOnly);
   const tree = buildCategoryTree(categoriesQuery.data ?? []);
   const directCounts = myPosts.data?.categoryCounts ?? {};
 
