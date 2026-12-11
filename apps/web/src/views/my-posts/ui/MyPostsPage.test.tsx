@@ -128,6 +128,75 @@ describe("MyPostsPage — 보관함", () => {
   });
 });
 
+describe("MyPostsPage — 비공개 탭", () => {
+  beforeEach(() => {
+    vi.mocked(useSession).mockReturnValue({ data: { user: { id: "u1" } }, isPending: false } as unknown as ReturnType<typeof useSession>);
+  });
+
+  const renderPrivate = () =>
+    renderWithQueryClient(<MyPostsPage categoryId={null} page={1} pinnedPage={1} q={null} privateOnly />);
+
+  it("비공개 탭은 isPrivate=true로 목록을 부르고 archived는 보내지 않는다", async () => {
+    const urls: URL[] = [];
+    serve([makePost("a", { title: "비밀 글" })], (url) => urls.push(url));
+
+    renderPrivate();
+
+    await screen.findByText("비밀 글");
+    expect(urls[0].searchParams.get("isPrivate")).toBe("true");
+    expect(urls[0].searchParams.has("archived")).toBe(false);
+  });
+
+  it("나의 글·보관함은 isPrivate를 보내지 않는다", async () => {
+    const urls: URL[] = [];
+    serve([makePost("a", { title: "가" })], (url) => urls.push(url));
+
+    renderPage(false);
+    await screen.findByText("가");
+    expect(urls[0].searchParams.has("isPrivate")).toBe(false);
+  });
+
+  it("제목은 '비공개'이고 '비공개' 탭만 현재 탭으로 표시되며 글쓰기 버튼은 있다", async () => {
+    serve([makePost("a", { title: "비밀 글" })]);
+
+    renderPrivate();
+
+    await screen.findByText("비밀 글");
+    expect(screen.getByRole("heading", { name: /비공개/ })).toBeInTheDocument();
+    const current = screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual(["비공개"]);
+    expect(screen.getByRole("link", { name: "글쓰기" })).toBeInTheDocument();
+  });
+
+  it("비공개 글이 없으면 전용 안내를 보여준다", async () => {
+    serve([]);
+
+    renderPrivate();
+
+    expect(await screen.findByText("비공개 글이 없어요.")).toBeInTheDocument();
+  });
+
+  it("비공개 탭에서 고른 글은 [보관하기]로 보낼 수 있다 (선택 모드는 나의 글과 같다)", async () => {
+    serve([makePost("a", { title: "비밀 글" })]);
+    let body: unknown;
+    server.use(
+      http.post(`${TEST_API_URL}/api/v1/blog/posts/archive`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ archivedIds: ["a"] });
+      }),
+    );
+    renderPrivate();
+    await screen.findByText("비밀 글");
+    await userEvent.click(screen.getByRole("button", { name: "선택" }));
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "비밀 글 선택" }));
+    await userEvent.click(screen.getByRole("button", { name: "보관하기" }));
+
+    await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+    expect(body).toEqual({ ids: ["a"] });
+  });
+});
+
 describe("MyPostsPage — 불러오기 실패", () => {
   beforeEach(() => {
     vi.mocked(useSession).mockReturnValue({ data: { user: { id: "u1" } }, isPending: false } as unknown as ReturnType<typeof useSession>);

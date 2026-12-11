@@ -1,10 +1,10 @@
-import { toPageNumber, toSearchQuery } from "@/shared/lib/pageParam";
+import { toCategoryId, toPageNumber, toSearchQuery } from "@/shared/lib/pageParam";
 import { UserPostsPage } from "@/views/user-posts";
 
 export default async function Page(props: PageProps<"/users/[id]">) {
   const { id } = await props.params;
   const searchParams = await props.searchParams;
-  const categoryId = typeof searchParams.categoryId === "string" && searchParams.categoryId ? searchParams.categoryId : null;
+  const categoryId = toCategoryId(searchParams.categoryId);
 
   return (
     <UserPostsPage

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toPageNumber, toSearchQuery } from "./pageParam";
+import { toCategoryId, toPageNumber, toSearchQuery } from "./pageParam";
 
 describe("toPageNumber", () => {
   it("정상적인 숫자 문자열은 그 숫자를 돌려준다", () => {
@@ -40,5 +40,20 @@ describe("toSearchQuery", () => {
 
   it("100자를 넘으면 100자까지만 쓴다", () => {
     expect(toSearchQuery("가".repeat(150))).toHaveLength(100);
+  });
+});
+
+describe("toCategoryId", () => {
+  it("비어 있지 않은 문자열이면 그대로 쓴다", () => {
+    expect(toCategoryId("c1")).toBe("c1");
+  });
+
+  it("없거나 빈 문자열이면 null이다 (카테고리 필터 없음)", () => {
+    expect(toCategoryId(undefined)).toBeNull();
+    expect(toCategoryId("")).toBeNull();
+  });
+
+  it("같은 이름이 여러 번 오면(배열) 쓰지 않는다 — 어느 카테고리인지 알 수 없으므로 null", () => {
+    expect(toCategoryId(["a", "b"])).toBeNull();
   });
 });

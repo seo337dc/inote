@@ -10,3 +10,8 @@ export function toSearchQuery(value: string | string[] | undefined): string | nu
   const raw = (Array.isArray(value) ? value[0] : value)?.trim();
   return raw ? raw.slice(0, SEARCH_QUERY_MAX) : null;
 }
+
+// 카테고리 쿼리 파라미터(?categoryId=) — 비어 있지 않은 문자열일 때만 쓴다. 없거나 비었거나 여러 번 오면 null(카테고리 필터 없음).
+export function toCategoryId(value: string | string[] | undefined): string | null {
+  return typeof value === "string" && value ? value : null;
+}

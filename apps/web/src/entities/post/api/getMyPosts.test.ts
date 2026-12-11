@@ -50,6 +50,29 @@ describe("getMyPosts", () => {
     expect(captured.url?.searchParams.has("archived")).toBe(false);
   });
 
+  it("비공개 탭이면 isPrivate=true를 보내고, 기본은 보내지 않는다 (나의 글은 공개·비공개 모두)", async () => {
+    const captured = captureRequest();
+
+    await getMyPosts(1, 1, null, null, false, true);
+    expect(captured.url?.searchParams.get("isPrivate")).toBe("true");
+    // 비공개 탭은 보관함이 아니므로 archived는 보내지 않는다
+    expect(captured.url?.searchParams.has("archived")).toBe(false);
+
+    await getMyPosts(1, 1, null);
+    expect(captured.url?.searchParams.has("isPrivate")).toBe(false);
+  });
+
+  it("비공개 탭에서도 카테고리와 검색어를 같이 보낸다", async () => {
+    const captured = captureRequest();
+
+    await getMyPosts(2, 1, "c1", "리액트", false, true);
+
+    expect(captured.url?.searchParams.get("isPrivate")).toBe("true");
+    expect(captured.url?.searchParams.get("categoryId")).toBe("c1");
+    expect(captured.url?.searchParams.get("q")).toBe("리액트");
+    expect(captured.url?.searchParams.get("page")).toBe("2");
+  });
+
   it("응답의 고정 글 페이지 정보를 그대로 돌려준다", async () => {
     captureRequest();
 
